@@ -157,6 +157,8 @@ class ReunionController extends Controller
         ->where('estado_lista', 'oficializada')
         ->whereNotNull('bancas')
         ->where('bancas', '>', 0)
+        ->orderByRaw("CASE WHEN tipo = 'decano' THEN 0 ELSE 1 END")
+        ->orderBy('id_claustro')
         ->orderBy('numero')
         ->get();
 

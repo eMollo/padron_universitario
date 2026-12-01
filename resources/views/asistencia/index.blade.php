@@ -22,7 +22,7 @@
     <div id="reuniones-abiertas" class="mb-5"></div>
 
     {{-- Grilla de tipos --}}
-    <h5 class="text-muted mb-3">Iniciar reunión por tipo</h5>
+    <h5 class="text-muted mb-3">Iniciar reunión</h5>
     <div class="row g-3" id="grilla-tipos"></div>
 
 </div>
