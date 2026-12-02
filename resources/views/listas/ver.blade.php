@@ -1,7 +1,8 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container-fluid pb-4">
+
+<div class="container-fluid" id="app-lista">
 
     {{-- ENCABEZADO --}}
     <div class="d-flex justify-content-between align-items-center mb-4">
@@ -15,7 +16,7 @@
         @if(auth()->user()?->hasRole('admin'))
         <div class="d-flex gap-2">
             <a href="/listas/{{ $id }}/editar" class="btn btn-outline-secondary btn-sm">
-                 Editar
+                ✏️ Editar
             </a>
         </div>
         @endif
@@ -36,6 +37,9 @@
         <span id="feedback-estado" class="small"></span>
     </div>
     @endif
+
+    {{-- AVISO: TITULARES INCOMPLETOS (todos los roles) --}}
+    <div id="alerta-titulares" class="alert alert-danger small py-2 mb-3" style="display:none;"></div>
 
     {{-- ADVERTENCIA LISTA OFICIALIZADA --}}
     <div id="alerta-oficializada" class="alert alert-warning small py-2 mb-3" style="display:none;">
@@ -236,9 +240,21 @@
 
         </div>
 
+        @if(auth()->user()?->hasRole('admin'))
+        {{-- HISTORIAL DE CAMBIOS (solo admin) --}}
+        <div class="card mt-4 mb-5">
+            <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+                <span>Historial de cambios</span>
+                <span class="badge bg-secondary" id="badge-auditoria">0</span>
+            </div>
+            <div class="card-body p-0" id="historial-cambios">
+                <p class="text-muted text-center py-3 mb-0">Cargando...</p>
+            </div>
+        </div>
+        @endif
+
     </div>{{-- fin #contenido-lista --}}
 
-</div>
 </div>
 
 <script>
@@ -381,9 +397,103 @@ function renderLista(l) {
         document.getElementById('alerta-oficializada').style.display = 'block';
     }
 
+    // Aviso si la lista tiene menos titulares de los requeridos
+    renderAvisoTitulares(l);
+
+    // Historial de cambios (solo existe en la pantalla del admin)
+    cargarHistorialCambios();
+
     // Mostrar contenido
     document.getElementById('estado-carga').style.display   = 'none';
     document.getElementById('contenido-lista').style.display = 'block';
+}
+
+function formatearFechaHora(iso) {
+    if (!iso) return '—';
+    return new Date(iso).toLocaleString('es-AR', {
+        day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    });
+}
+
+// Aviso visible para todos cuando faltan titulares, con quién autorizó la excepción
+function renderAvisoTitulares(l) {
+    const aviso = document.getElementById('alerta-titulares');
+    const faltan = l.titulares_faltantes ?? 0;
+
+    if (faltan <= 0) {
+        aviso.style.display = 'none';
+        return;
+    }
+
+    const requeridos = l.reglas?.min_titulares ?? '?';
+    const actuales   = (l.postulantes ?? []).filter(p => p.tipo === 'titular').length;
+
+    const excepcion = l.ultima_excepcion
+        ? `Excepción autorizada por <strong>${esc(l.ultima_excepcion.usuario ?? 'usuario desconocido')}</strong>
+           el ${esc(formatearFechaHora(l.ultima_excepcion.fecha))}.`
+        : 'No hay una excepción registrada para esta situación.';
+
+    aviso.innerHTML = `
+        ⚠ <strong>Lista con titulares incompletos:</strong> ${actuales} de ${requeridos}
+        (faltan ${faltan}). ${excepcion}
+    `;
+    aviso.style.display = 'block';
+}
+
+// ============================================================
+// HISTORIAL DE CAMBIOS (solo admin)
+// ============================================================
+
+async function cargarHistorialCambios() {
+    const cont = document.getElementById('historial-cambios');
+    if (!cont) return;   // el usuario no es admin: la tarjeta no existe
+
+    try {
+        const entradas = await apiRequest(`/api/listas/${LISTA_ID}/auditoria`);
+        renderHistorialCambios(entradas);
+    } catch (e) {
+        console.error(e);
+        cont.innerHTML = '<p class="text-danger text-center py-3 mb-0">No se pudo cargar el historial.</p>';
+    }
+}
+
+function renderHistorialCambios(entradas) {
+    const cont = document.getElementById('historial-cambios');
+    document.getElementById('badge-auditoria').textContent = entradas.length;
+
+    if (entradas.length === 0) {
+        cont.innerHTML = '<p class="text-muted text-center py-3 mb-0">Todavía no hay cambios registrados.</p>';
+        return;
+    }
+
+    cont.innerHTML = entradas.map(e => {
+        const esExcepcion = e.accion === 'excepcion_titulares_incompletos';
+
+        const etiqueta = esExcepcion
+            ? '<span class="badge bg-danger">⚠ Excepción: titulares incompletos</span>'
+            : '<span class="badge bg-secondary">Edición</span>';
+
+        const motivo = e.motivo
+            ? `<div class="mt-2"><span class="text-muted small">Motivo:</span> ${esc(e.motivo)}</div>`
+            : '';
+
+        const resumen = (e.resumen ?? []).length
+            ? `<ul class="small mb-0 mt-2">${e.resumen.map(r => `<li>${esc(r)}</li>`).join('')}</ul>`
+            : '';
+
+        return `
+            <div class="px-3 py-3 border-bottom ${esExcepcion ? 'bg-danger bg-opacity-10' : ''}">
+                <div class="d-flex justify-content-between flex-wrap gap-2">
+                    <div>${etiqueta}</div>
+                    <div class="text-muted small">
+                        ${esc(formatearFechaHora(e.created_at))} · ${esc(e.usuario ?? 'usuario desconocido')}
+                    </div>
+                </div>
+                ${motivo}
+                ${resumen}
+            </div>
+        `;
+    }).join('');
 }
 
 function renderPostulantes(tbodyId, postulantes) {

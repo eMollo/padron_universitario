@@ -176,6 +176,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->prefix('api')->group(fun
         Route::post('listas', [ListaController::class, 'store']);
         Route::put('listas/{id}', [ListaController::class, 'update']);
         Route::delete('listas/{id}', [ListaController::class, 'destroy']);
+        Route::get('listas/{id}/auditoria', [ListaController::class, 'auditoria']);
         Route::post('listas/{idLista}/avales/importar', [AvalController::class, 'importar']);
         Route::get('listas/numeros-disponibles', [ListaController::class, 'numerosDisponibles']);
         Route::get('listas-eliminadas', [ListaController::class, 'indexEliminadas']);

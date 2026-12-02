@@ -129,6 +129,20 @@ class ListaValidationService
      *
      * Returns array: ['ok'=>bool, 'errors'=>[], 'postulantes'=>[]]
      */
+    /**
+     * Reglas (cantidad de titulares y suplentes) de una lista, a partir de su tipo y claustro.
+     */
+    public function reglasDeLista(string $tipo, $idClaustro = null): array
+    {
+        $claustroNombre = null;
+
+        if ($idClaustro) {
+            $claustroNombre = Claustro::findOrFail($idClaustro)->nombre;
+        }
+
+        return $this->obtenerReglas($tipo, $claustroNombre);
+    }
+
     public function validateAll(array $payload): array
     {
         $errors = [];
@@ -161,10 +175,13 @@ class ListaValidationService
         //chequear counts mínimos/máximos
         $cant = count($titulares);
         $cantS = count($suplentes);
-        // if ($cant != $rules['max_titulares']) {}
-        if (count($titulares) < $rules['min_titulares'] || count($titulares) > $rules['max_titulares']) {
+        // Excepción autorizada (solo al editar una lista, ver ListaController::update):
+        // se admiten menos titulares que los requeridos, pero siempre al menos uno.
+        $minTitulares = !empty($payload['permitir_titulares_incompletos']) ? 1 : $rules['min_titulares'];
+
+        if (count($titulares) < $minTitulares || count($titulares) > $rules['max_titulares']) {
             $errors[] = [
-                'message' => "Cantidad de titulares debe ser entre {$rules['min_titulares']} y {$rules['max_titulares']}",
+                'message' => "Cantidad de titulares debe ser entre {$minTitulares} y {$rules['max_titulares']}",
             ];
         }
         // if ($cantS < $rules['min_suplentes'] || $cantS > $rules['max_suplentes'])
@@ -209,6 +226,173 @@ class ListaValidationService
     * @return array ['ok'=>bool, 'errors'=>[], 'postulantes'=>[]]
     */
     
+    //COMENTADA POR EL MOMENTO, SI SALE MAL LA NUEVA LA DESCOMENTO
+   /* private function validarPostulantes(
+        array $postulantesInput,
+        string $tipo,
+        int $anio,
+        ?int $id_claustro,
+        array $payload
+    ): array {
+        $postulantesValidos = [];
+        $postulantesIds = [];
+
+        foreach (['titulares', 'suplentes'] as $rol) {
+
+            if (empty($postulantesInput[$rol])) {
+                continue;
+            }
+
+            foreach ($postulantesInput[$rol] as $index => $data) {
+
+                // 1. Validación mínima de input
+
+                if (empty($data['dni'])) {
+                    return [
+                        'ok' => false,
+                        'errors' => [[
+                            'message' => 'Falta DNI del postulante',
+                            'rol'     => $rol,
+                            'orden'   => $index + 1,
+                        ]],
+                        'postulantes' => []
+                    ];
+                }
+
+                // El legajo es obligatorio para superior/directivo,
+                // excepto cuando el claustro es Graduados.
+                if (
+                    in_array($tipo, ['superior', 'directivo']) &&
+                    !$this->claustroEsGraduados($id_claustro) &&
+                    empty($data['legajo'])
+                ) {
+                    return [
+                        'ok' => false,
+                        'errors' => [[
+                            'message' => 'Falta legajo del postulante',
+                            'dni'     => $data['dni'],
+                            'rol'     => $rol,
+                            'orden'   => $index + 1,
+                        ]],
+                        'postulantes' => []
+                    ];
+                }
+
+
+                // 2. Persona existente
+
+                $persona = Persona::where('dni', $data['dni'])->first();
+
+                if (!$persona) {
+                    return [
+                        'ok' => false,
+                        'errors' => [[
+                            'message' => 'Postulante inexistente en el sistema',
+                            'dni'     => $data['dni'],
+                        ]],
+                        'postulantes' => []
+                    ];
+                }
+
+
+                // 3. Pertenencia a padrón
+
+                if (
+                    !$this->personaEstaEnPadron(
+                        $persona,
+                        $tipo,
+                        $anio,
+                        $id_claustro,
+                        $payload
+                    )
+                ) {
+                    return [
+                        'ok' => false,
+                        'errors' => [[
+                            'message' => 'Postulante fuera del padrón habilitado',
+                            'dni'     => $persona->dni,
+                            'nombre'  => "{$persona->apellido}, {$persona->nombre}",
+                        ]],
+                        'postulantes' => []
+                    ];
+                }
+
+
+                // 4. Construcción final
+
+                $postulantesValidos[] = [
+                    'persona' => $persona,
+                    'tipo'    => $rol === 'titulares' ? 'titular' : 'suplente',
+                    'orden'   => $index + 1,
+                    'legajo'  => (
+                        in_array($tipo, ['superior', 'directivo']) &&
+                        !$this->claustroEsGraduados($id_claustro)
+                    )
+                        ? $data['legajo']
+                        : null,
+                ];
+
+
+                if (in_array($persona->id, $postulantesIds, true)) {
+                    return [
+                        'ok' => false,
+                        'errors' => [[
+                            'message' => 'El postulante aparece más de una vez en la lista.',
+                            'dni' => $persona->dni,
+                            'nombre' => "{$persona->apellido}, {$persona->nombre}",
+                            'rol' => $rol,
+                            'orden' => $index + 1,
+                        ]],
+                        'postulantes' => []
+                    ];
+                }
+
+                $postulantesIds[] = $persona->id;
+            }
+        }
+
+
+        // 5. Conflicto con otras listas
+
+        if (!empty($postulantesIds)) {
+
+            $conflictos = ListaPostulante::with(['persona', 'lista'])
+                ->whereIn('id_persona', array_unique($postulantesIds))
+                ->whereHas('lista', function ($q) use ($anio, $tipo) {
+                    $q->where('anio', $anio)
+                    ->where('tipo', $tipo);
+                })
+                ->get();
+
+            if ($conflictos->isNotEmpty()) {
+
+                $detalles = $conflictos->map(function ($lp) {
+                    return [
+                        'dni'          => $lp->persona->dni,
+                        'nombre'       => "{$lp->persona->apellido}, {$lp->persona->nombre}",
+                        'lista_tipo'   => $lp->lista->tipo,
+                        'lista_nombre' => $lp->lista->nombre,
+                        'lista_anio'   => $lp->lista->anio,
+                    ];
+                })->values();
+
+                return [
+                    'ok' => false,
+                    'errors' => [[
+                        'message'  => 'Algunos postulantes ya integran otra lista del mismo tipo y año',
+                        'detalles' => $detalles,
+                    ]],
+                    'postulantes' => []
+                ];
+            }
+        }
+
+        return [
+            'ok' => true,
+            'errors' => [],
+            'postulantes' => $postulantesValidos
+        ];
+    }*/
 
     private function validarPostulantes(
         array $postulantesInput,
@@ -386,6 +570,41 @@ class ListaValidationService
     }
 
 
+    /*private function personaEstaEnPadron(
+        Persona $persona,
+        string $tipo,
+        int $anio,
+        ?int $id_claustro,
+        array $payload
+    ): bool {
+        
+        // 1. Determinar si el tipo es válido y configurar la base de la query
+        $tiposSoportados = ['superior', 'directivo', 'decano', 'rector'];
+        if (!in_array($tipo, $tiposSoportados)) return false;
+        
+        // 2. Validaciones tempranas
+        if (in_array($tipo, ['superior', 'directivo']) && empty($id_claustro)) return false;
+        if (in_array($tipo, ['directivo', 'decano']) && empty($payload['id_facultad'])) return false;
+
+        $padronQuery = Padron::where('anio', $anio);
+
+        // 3. Aplicar filtros específicos según tipo
+        match ($tipo) {
+            'superior'  => $padronQuery->where('id_claustro', $id_claustro),
+            'directivo' => $padronQuery->where('id_claustro', $id_claustro)
+                                        ->where('id_facultad', $payload['id_facultad']),
+            'decano'    => $padronQuery->where('id_facultad', $payload['id_facultad']),
+            'rector'    => null, // Solo anio
+        };
+
+        // 4. Ejecutar la verificación final
+        // Usamos el query builder directamente en el whereIn para máxima eficiencia
+        return Inscripcion::where('id_persona', $persona->id)
+            ->whereIn('id_padron', $padronQuery->select('id'))
+            ->exists();
+    }*/
+
+    //NUEVA FUNCION PARA PROBAR
     private function obtenerInscripcionEnPadron(
         Persona $persona,
         string $tipo,

@@ -129,6 +129,52 @@
         </div>
 
         {{-- ========================= --}}
+        {{-- EXCEPCIÓN: TITULARES INCOMPLETOS --}}
+        {{-- ========================= --}}
+
+        <div class="card mb-4 border-warning">
+            <div class="card-header bg-warning bg-opacity-25 d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">⚠ Excepción: titulares incompletos</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                    data-bs-toggle="collapse" data-bs-target="#panel-excepcion">
+                    Mostrar / ocultar
+                </button>
+            </div>
+            <div class="collapse" id="panel-excepcion">
+                <div class="card-body">
+
+                    <p class="small mb-2">
+                        Los titulares deben estar siempre completos. Este panel es solo para un caso
+                        especial (por ejemplo, retirar a una persona de una lista ya oficializada).
+                    </p>
+
+                    <div id="excepcion-info" class="small mb-3"></div>
+
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="excepcion-titulares">
+                        <label class="form-check-label" for="excepcion-titulares">
+                            Autorizo guardar esta lista con menos titulares de los requeridos
+                        </label>
+                    </div>
+
+                    <div id="excepcion-motivo-bloque" class="mt-3" style="display:none;">
+                        <label class="form-label fw-semibold" for="excepcion-motivo">
+                            Motivo <span class="text-danger">*</span>
+                        </label>
+                        <textarea class="form-control" id="excepcion-motivo" rows="3" maxlength="500"
+                            placeholder="Ej: Se retiró a un postulante que no cumplía los requisitos y que había sido oficializado por error."></textarea>
+                        <div class="form-text">
+                            Mínimo 15 caracteres. Quedan registrados el usuario que lo autoriza, la fecha,
+                            el motivo y los titulares antes y después. El registro no se puede modificar ni borrar.
+                            Con la excepción habilitada aparece el botón «Quitar» en cada titular.
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        {{-- ========================= --}}
         {{-- SUPLENTES --}}
         {{-- ========================= --}}
 
@@ -260,10 +306,14 @@ const ETIQUETAS_TIPO = {
 };
 
 let listaActual = null;
+let reglasLista = null;   // cantidades requeridas de titulares/suplentes (las envía el servidor)
+const MOTIVO_EXCEPCION_MIN = 15;
 let cantidadSuplentes = 0;
 let modalEliminar = null;
 
+// ============================================================
 // ESCAPE
+// ============================================================
 
 function esc(str) {
     if (str === null || str === undefined) return '';
@@ -275,7 +325,9 @@ function esc(str) {
         .replace(/'/g, '&#x27;');
 }
 
+// ============================================================
 // CARGA INICIAL
+// ============================================================
 
 async function cargarLista() {
     try {
@@ -298,9 +350,13 @@ async function cargarLista() {
     }
 }
 
+// ============================================================
 // POBLAR FORMULARIO
+// ============================================================
 
 function poblarFormulario(l) {
+    reglasLista = l.reglas ?? null;
+
     // Título
     document.getElementById('titulo-editar').textContent =
         `Editar: ${l.nombre}${l.sigla ? ` (${l.sigla})` : ''}`;
@@ -371,13 +427,17 @@ function poblarFormulario(l) {
     activarSortable('contenedor-titulares', '.fila-postulante:not(.fila-suplente)', 'titulares');
     activarSortable('contenedor-suplentes', '.fila-suplente', 'suplentes');
 
+    actualizarPanelExcepcion();
+
     // Mostrar formulario y botón eliminar
     document.getElementById('estado-carga').style.display = 'none';
     document.getElementById('formEditar').style.display   = 'block';
     document.getElementById('btn-eliminar').style.display = 'inline-block';
 }
 
+// ============================================================
 // FILAS DE POSTULANTES
+// ============================================================
 
 function agregarFilaPostulante(contenedor, grupo, orden, dniInicial = '', nombreInicial = '') {
     const div = document.createElement('div');
@@ -412,7 +472,13 @@ function agregarFilaPostulante(contenedor, grupo, orden, dniInicial = '', nombre
                     Quitar
                 </button>
             </div>
-        ` : ''}
+        ` : `
+            <div class="col-auto">
+                <button type="button" class="btn btn-outline-danger btn-sm btn-quitar-titular d-none">
+                    Quitar
+                </button>
+            </div>
+        `}
     `;
 
     // Lookup al perder el foco en el DNI
@@ -439,6 +505,12 @@ function agregarFilaPostulante(contenedor, grupo, orden, dniInicial = '', nombre
         div.querySelector('.btn-quitar-suplente').addEventListener('click', () => {
             div.remove();
             renumerarSuplentes();
+        });
+    } else {
+        // Solo visible con la excepción habilitada (ver actualizarPanelExcepcion)
+        div.querySelector('.btn-quitar-titular').addEventListener('click', () => {
+            div.remove();
+            renumerarFilas('.fila-postulante:not(.fila-suplente)', 'titulares');
         });
     }
 
@@ -491,7 +563,89 @@ function renumerarFilas(selector, grupo) {
         cantidadSuplentes = filas.length;
         actualizarBotonSuplente();
     }
+    if (grupo === 'titulares') {
+        actualizarPanelExcepcion();
+    }
 }
+
+// ============================================================
+// EXCEPCIÓN: TITULARES INCOMPLETOS
+// ============================================================
+
+function cantidadTitulares() {
+    return document.querySelectorAll('[data-grupo="titulares"]').length;
+}
+
+function titularesRequeridos() {
+    return reglasLista?.min_titulares ?? cantidadTitulares();
+}
+
+function abrirPanelExcepcion() {
+    bootstrap.Collapse
+        .getOrCreateInstance(document.getElementById('panel-excepcion'), { toggle: false })
+        .show();
+}
+
+function actualizarPanelExcepcion() {
+    const chk        = document.getElementById('excepcion-titulares');
+    const n          = cantidadTitulares();
+    const requeridos = titularesRequeridos();
+    const faltan     = Math.max(0, requeridos - n);
+
+    document.getElementById('excepcion-info').innerHTML = faltan > 0
+        ? `<span class="text-danger fw-semibold">La lista tiene ${n} de ${requeridos} titulares (faltan ${faltan}).</span>
+           Para guardarla así hace falta autorizar la excepción e indicar el motivo.`
+        : `La lista tiene ${n} de ${requeridos} titulares (completa).`;
+
+    document.getElementById('excepcion-motivo-bloque').style.display = chk.checked ? 'block' : 'none';
+
+    // «Quitar» en los titulares: solo con la excepción habilitada, y siempre debe quedar al menos uno
+    document.querySelectorAll('.btn-quitar-titular').forEach(b => {
+        b.classList.toggle('d-none', !chk.checked);
+        b.disabled = n <= 1;
+    });
+
+    // Si la lista ya está incompleta, el panel se muestra abierto
+    if (faltan > 0) abrirPanelExcepcion();
+}
+
+// Antes de enviar: valida lo que corresponde a la excepción. Devuelve true si se puede enviar.
+function validarExcepcionAntesDeGuardar() {
+    const chk    = document.getElementById('excepcion-titulares');
+    const motivo = document.getElementById('excepcion-motivo').value.trim();
+    const n      = cantidadTitulares();
+    const req    = titularesRequeridos();
+
+    if (n >= req) return true;
+
+    if (!chk.checked) {
+        abrirPanelExcepcion();
+        document.getElementById('mensaje').innerHTML = `
+            <div class="alert alert-danger">
+                La lista quedaría con ${n} de ${req} titulares. Si corresponde una excepción,
+                habilitala en el panel «Excepción: titulares incompletos» e indicá el motivo.
+            </div>`;
+        return false;
+    }
+
+    if (motivo.length < MOTIVO_EXCEPCION_MIN) {
+        abrirPanelExcepcion();
+        document.getElementById('excepcion-motivo').focus();
+        document.getElementById('mensaje').innerHTML = `
+            <div class="alert alert-danger">
+                Indicá el motivo de la excepción (mínimo ${MOTIVO_EXCEPCION_MIN} caracteres).
+            </div>`;
+        return false;
+    }
+
+    return confirm(
+        `Vas a guardar la lista con ${n} de ${req} titulares.\n\n` +
+        'Esta excepción queda registrada con tu usuario, la fecha, el motivo y los titulares antes y después, ' +
+        'y no se puede borrar.\n\n¿Confirmás?'
+    );
+}
+
+document.getElementById('excepcion-titulares').addEventListener('change', actualizarPanelExcepcion);
 
 function renumerarSuplentes() {
     renumerarFilas('.fila-suplente', 'suplentes');
@@ -547,15 +701,21 @@ document.getElementById('btn-agregar-suplente').addEventListener('click', () => 
     actualizarBotonSuplente();
 });
 
+// ============================================================
 // SUBMIT — GUARDAR CAMBIOS
+// ============================================================
 
 document.getElementById('formEditar').addEventListener('submit', async (e) => {
     e.preventDefault();
 
+    document.getElementById('mensaje').innerHTML = '';
+
+    if (!validarExcepcionAntesDeGuardar()) return;
+
+    const usaExcepcion = cantidadTitulares() < titularesRequeridos();
+
     const btn = document.getElementById('btn-guardar');
     btn.disabled = true;
-
-    document.getElementById('mensaje').innerHTML = '';
 
     const payload = {
         nombre: document.getElementById('nombre').value,
@@ -573,6 +733,9 @@ document.getElementById('formEditar').addEventListener('submit', async (e) => {
             titulares: obtenerDNIs('titulares'),
             suplentes: obtenerDNIs('suplentes'),
         },
+
+        excepcion_titulares: usaExcepcion,
+        motivo_excepcion:    usaExcepcion ? document.getElementById('excepcion-motivo').value.trim() : null,
     };
 
     try {
@@ -594,8 +757,16 @@ document.getElementById('formEditar').addEventListener('submit', async (e) => {
         }
 
         document.getElementById('mensaje').innerHTML = `
-            <div class="alert alert-success">Cambios guardados correctamente.</div>
+            <div class="alert alert-success">
+                Cambios guardados correctamente.
+                ${data.excepcion ? '<br><strong>Quedó registrada la excepción de titulares incompletos</strong> (usuario, fecha y motivo).' : ''}
+            </div>
         `;
+
+        // La autorización vale para este guardado: se limpia para no reutilizarla sin querer
+        document.getElementById('excepcion-titulares').checked = false;
+        document.getElementById('excepcion-motivo').value = '';
+        actualizarPanelExcepcion();
 
         // Actualizar título con el nuevo nombre
         listaActual = data.lista;
@@ -612,7 +783,9 @@ document.getElementById('formEditar').addEventListener('submit', async (e) => {
     }
 });
 
+// ============================================================
 // ELIMINAR
+// ============================================================
 
 // Mostrar/ocultar campo libre al seleccionar "Otro"
 document.querySelectorAll('input[name="motivoRadio"]').forEach(radio => {
@@ -684,7 +857,9 @@ document.getElementById('btn-confirmar-eliminar').addEventListener('click', asyn
     }
 });
 
+// ============================================================
 // UTILIDADES
+// ============================================================
 
 function obtenerDNIs(grupo) {
     return Array.from(
@@ -723,7 +898,9 @@ function mostrarErrores(data) {
     document.getElementById('mensaje').innerHTML = html;
 }
 
+// ============================================================
 // ARRANQUE
+// ============================================================
 
 cargarLista();
 
