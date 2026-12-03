@@ -6,25 +6,23 @@
 
     <h3>Buscar Persona</h3>
 
-    <div class="row mb-3">
+    <div class="row mb-3 g-2">
 
-        <div class="col-md-2">
-            <input type="text" id="dni" class="form-control" placeholder="DNI">
-        </div>
-
-        <div class="col-md-3">
-            <input type="text" id="apellido" class="form-control" placeholder="Apellido">
-        </div>
-
-        <div class="col-md-3">
-            <input type="text" id="nombre" class="form-control" placeholder="Nombre">
+        <div class="col-md-7">
+            <input
+                type="text"
+                id="buscar"
+                class="form-control"
+                placeholder="Buscar por DNI, apellido o nombre"
+                autocomplete="off"
+                autofocus>
         </div>
 
         <div class="col-md-2">
             <input type="number" id="anio" class="form-control" placeholder="Año">
         </div>
 
-        <div class="col-md-2">
+        <div class="col-md-3">
             <button class="btn btn-primary w-100" onclick="nuevaBusqueda()">
                 Buscar
             </button>
@@ -103,7 +101,7 @@ function safe(value) {
 
 // INPUTS
 
-document.querySelectorAll('#dni, #apellido, #nombre, #anio')
+document.querySelectorAll('#buscar, #anio')
     .forEach(input => {
         input.addEventListener('input', () => {
             clearTimeout(debounceTimer)
@@ -111,6 +109,14 @@ document.querySelectorAll('#dni, #apellido, #nombre, #anio')
             debounceTimer = setTimeout(() => {
                 nuevaBusqueda()
             }, 400)
+        })
+
+        // Enter busca al instante (sin esperar el retardo)
+        input.addEventListener('keydown', e => {
+            if (e.key == 'Enter') {
+                clearTimeout(debounceTimer)
+                nuevaBusqueda()
+            }
         })
     })
 
@@ -126,9 +132,7 @@ async function buscar(page = 1)
     paginaActual = page
 
     const data = {
-        dni: document.getElementById('dni').value,
-        apellido: document.getElementById('apellido').value,
-        nombre: document.getElementById('nombre').value,
+        q: document.getElementById('buscar').value,
         anio: document.getElementById('anio').value,
         order_by: orderBy,
         order: orderDir,

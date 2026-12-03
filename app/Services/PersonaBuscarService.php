@@ -15,6 +15,9 @@ class PersonaBuscarService
         $idFacultad = $request->input('id_facultad');
         $idClaustro = $request->input('id_claustro');
 
+        // Búsqueda de texto libre en un solo campo: DNI, apellido o nombre (ver aplicarBusquedaTexto)
+        $q = $request->input('q');
+
         $orderBy = $request->input('order_by', 'apellido');
         $orderDir = $request->input('order', 'asc');
 
@@ -29,6 +32,8 @@ class PersonaBuscarService
             $idFacultad,
             $idClaustro
         );
+
+        $query = self::aplicarBusquedaTexto($query, $q);
 
         $query = self::applyOrdering($query, $orderBy, $orderDir);
 
@@ -72,6 +77,7 @@ class PersonaBuscarService
 
         return [
             'filtros_aplicados' => [
+                'q' => $q,
                 'dni' => $dni,
                 'apellido' => $apellido,
                 'nombre' => $nombre,
@@ -99,6 +105,40 @@ class PersonaBuscarService
         $idFacultad,
         $idClaustro
     ) {
+        /*$query = Persona::query();
+
+        if ($dni) {
+            $query->where('dni', $dni);
+        }
+
+        if ($apellido) {
+            $query->where('apellido', 'ILIKE', "%{$apellido}%");
+        }
+
+        if ($nombre) {
+            $query->where('nombre', 'ILIKE', "%{$nombre}%");
+        }
+
+        // filtrar personas que tengan inscripciones válidas
+        if ($anio || $idFacultad || $idClaustro) {
+            $query->whereHas('inscripciones', function ($q) use ($anio, $idFacultad, $idClaustro) {
+
+                $q->whereHas('padron', function ($sub) use ($anio, $idFacultad, $idClaustro) {
+
+                    if ($anio) {
+                        $sub->where('anio', $anio);
+                    }
+
+                    if ($idFacultad) {
+                        $sub->where('id_facultad', $idFacultad);
+                    }
+
+                    if ($idClaustro) {
+                        $sub->where('id_claustro', $idClaustro);
+                    }
+                });
+            });
+        }*/
 
         $query = Persona::query()
         ->whereHas('inscripciones', function ($q) {
@@ -139,6 +179,42 @@ class PersonaBuscarService
             });
         });
     }
+
+        return $query;
+    }
+
+    // BÚSQUEDA DE TEXTO LIBRE (un solo campo: DNI, apellido o nombre)
+    //
+    // El texto se separa en palabras y la persona debe cumplirlas TODAS; cada palabra puede
+    // coincidir con el apellido, con el nombre o con el DNI (con o sin puntos). Así
+    // "perez", "juan perez", "perez juan" o "12.345.678" encuentran a la persona.
+    // Es independiente de los filtros dni / apellido / nombre, que siguen funcionando igual
+    // (los usan el comparador de padrones, las listas y la asistencia).
+
+    private static function aplicarBusquedaTexto($query, $q)
+    {
+        if (!is_string($q) || trim($q) === '') {
+            return $query;
+        }
+
+        $palabras = preg_split('/[\s,]+/u', mb_substr(trim($q), 0, 100), -1, PREG_SPLIT_NO_EMPTY);
+        $palabras = array_slice($palabras, 0, 6);   // límite sano
+
+        foreach ($palabras as $palabra) {
+            // Los % y _ que escriba el usuario se buscan tal cual (no son comodines)
+            $like    = '%' . addcslashes($palabra, '%_\\') . '%';
+            $digitos = preg_replace('/\D+/', '', $palabra);
+
+            $query->where(function ($sub) use ($like, $digitos) {
+                $sub->where('apellido', 'ILIKE', $like)
+                    ->orWhere('nombre', 'ILIKE', $like);
+
+                if ($digitos !== '') {
+                    $sub->orWhere('dni_normalizado', 'LIKE', '%' . $digitos . '%')
+                        ->orWhere('dni', 'LIKE', $like);
+                }
+            });
+        }
 
         return $query;
     }
