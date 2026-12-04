@@ -2,24 +2,26 @@
 
 @section('content')
 
-<div class="container-fluid pb-4">
+<div class="container-fluid">
 
     {{-- ENCABEZADO --}}
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h3 class="mb-0">Listas Electorales</h3>
-        @if(auth()->user()?->hasRole('admin'))
-            <div class="d-flex gap-2">
+        <div class="d-flex gap-2">
+            @if(auth()->user()?->hasRole('admin'))
                 <a href="{{ route('listas.eliminadas') }}" class="btn btn-outline-danger btn-sm">
-                     Ver eliminadas
+                    Ver eliminadas
                 </a>
-                <a href="{{ route('listas.proclamados') }}" class="btn btn-outline-success btn-sm">
-                     Proclamados
-                </a>
+            @endif
+            <a href="{{ route('listas.proclamados') }}" class="btn btn-outline-success btn-sm">
+                Proclamados
+            </a>
+            @if(auth()->user()?->hasRole('admin'))
                 <a href="{{ route('listas.crear') }}" class="btn btn-primary">
                     + Nueva Lista
                 </a>
-            </div>
-        @endif
+            @endif
+        </div>
     </div>
 
     {{-- SELECTOR DE AÑO --}}
@@ -62,9 +64,8 @@
         </li>
     </ul>
 
-    {{-- =============================== --}}
-    {{-- MODO: POR TIPO --}}
-    {{-- =============================== --}}
+     {{-- MODO: POR TIPO --}}
+  
     <div id="vista-tipo">
 
         {{-- Botones de tipo --}}
@@ -89,9 +90,9 @@
 
     </div>
 
-    {{-- =============================== --}}
+
     {{-- MODO: POR UNIDAD ELECTORAL --}}
-    {{-- =============================== --}}
+
     <div id="vista-facultad" style="display:none;">
 
         {{-- Botones de facultad --}}
@@ -122,9 +123,8 @@
 
 <script>
 
-// ============================================================
+
 // ESTADO
-// ============================================================
 
 let todasLasListas = [];
 let catalogoFacultades = [];
@@ -147,9 +147,8 @@ const COLORES_TIPO = {
 };
 
 
-// ============================================================
+
 // CARGA INICIAL
-// ============================================================
 
 async function cargarTodo() {
     const anio = document.getElementById('filtroAnio').value;
@@ -178,9 +177,8 @@ async function cargarTodo() {
 }
 
 
-// ============================================================
 // CAMBIAR MODO (PESTAÑAS)
-// ============================================================
+
 
 function cambiarModo(modo) {
     modoActual = modo;
@@ -198,9 +196,8 @@ function cambiarModo(modo) {
 }
 
 
-// ============================================================
 // MODO POR TIPO
-// ============================================================
+
 
 function seleccionarTipo(tipo) {
     tipoSeleccionado = tipo;
@@ -271,9 +268,8 @@ function renderVistaTipo() {
 }
 
 
-// ============================================================
 // MODO POR UNIDAD ELECTORAL
-// ============================================================
+
 
 function llenarBotonesFacultad() {
     const cont = document.getElementById('botonesFacultad');
@@ -370,14 +366,13 @@ function renderVistaFacultad() {
 }
 
 
-// ============================================================
 // AGRUPADORES
-// ============================================================
+
 
 function renderAgrupadoPorClaustro(listas) {
     const grupos = agruparPor(listas, l => l.claustro?.nombre ?? 'Sin claustro');
     return Object.entries(grupos).map(([nombre, items]) => `
-        <h3 class="text-muted mt-3 mb-2">${esc(nombre)}</h3>
+        <h6 class="text-muted mt-3 mb-2">${esc(nombre)}</h6>
         <div class="row g-3 mb-3">
             ${items.map(l => cardLista(l)).join('')}
         </div>
@@ -418,9 +413,8 @@ function renderAgrupadoPorClaustroYFacultad(listas) {
 }
 
 
-// ============================================================
 // CARD DE LISTA
-// ============================================================
+
 
 function cardLista(l) {
     const color  = COLORES_TIPO[l.tipo] ?? 'secondary';
@@ -456,9 +450,8 @@ function cardLista(l) {
 }
 
 
-// ============================================================
 // UTILIDADES
-// ============================================================
+
 
 /**
  * Escapa caracteres HTML para evitar XSS al interpolar datos
@@ -484,9 +477,8 @@ function agruparPor(arr, keyFn) {
 }
 
 
-// ============================================================
 // ARRANQUE
-// ============================================================
+
 
 cargarTodo().then(() => seleccionarTipo('superior'));
 

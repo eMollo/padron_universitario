@@ -72,6 +72,13 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
         ->whereNumber('id')
         ->name('listas.ver');
 
+    // Proclamados: lectura para admin, consulta y consejo superior
+    Route::middleware(['role:admin,consulta,consejo_superior'])->group(function () {
+        Route::get('/proclamados', fn() => view('listas.proclamados'))
+            ->name('listas.proclamados');
+    });
+
+
     /*
     |----------------------------------------------------------------------
     | ASISTENCIAS — admin + consejo_superior
@@ -118,8 +125,6 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
         Route::get('/listas/{id}/editar', [ListaViewController::class, 'editar'])
             ->whereNumber('id')
             ->name('listas.editar');
-        Route::get('/proclamados', fn() => view('listas.proclamados'))
-            ->name('listas.proclamados');
         Route::get('/listas-eliminadas', [ListaViewController::class, 'eliminadas'])
             ->name('listas.eliminadas');
         Route::get('/listas-eliminadas/{id}', [ListaViewController::class, 'verEliminada'])
@@ -184,7 +189,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->prefix('api')->group(fun
 
         // Proclamados
         Route::patch('listas/{id}/estado', [ProclamadosController::class, 'cambiarEstado']);
-        Route::post('proclamados/por-tipo', [ProclamadosController::class, 'porTipo']);
+
         Route::post('proclamados/{id}/bancas', [ProclamadosController::class, 'asignarBancas']);
 
         // Asistencia — solo admin: gestionar tipos de comisión
@@ -198,6 +203,12 @@ Route::middleware(['auth', EnsureUserIsActive::class])->prefix('api')->group(fun
         Route::post('usuarios/{id}/password', [UsuarioController::class, 'resetPassword']);
 
     });
+
+    // Proclamados: consultar (solo lectura) para admin, consulta y consejo superior
+    Route::middleware(['role:admin,consulta,consejo_superior'])->group(function () {
+        Route::post('proclamados/por-tipo', [ProclamadosController::class, 'porTipo']);
+    });
+
 
     /*
     |----------------------------------------------------------------------

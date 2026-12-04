@@ -38,11 +38,9 @@
                         <a href="/listas" class="btn btn-outline-primary btn-sm">
                             📝 Listas
                         </a>
-                        @if(auth()->user()?->hasRole('admin'))
                         <a href="/proclamados" class="btn btn-outline-success btn-sm">
                             🏆 Proclamados
                         </a>
-                        @endif
                     </div>
 
                 </div>

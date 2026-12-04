@@ -9,16 +9,26 @@
             <a href="{{ route('listas.index') }}" class="text-muted text-decoration-none small">
                 ← Volver a Listas
             </a>
-            <h3 class="mb-0 mt-1">Asignación de Bancas y Proclamados</h3>
+            <h3 class="mb-0 mt-1">{{ auth()->user()?->hasRole('admin') ? 'Asignación de Bancas y Proclamados' : 'Proclamados' }}</h3>
         </div>
     </div>
 
+    @if(auth()->user()?->hasRole('admin'))
     <div class="alert alert-info small mb-4">
         Solo se muestran listas en estado <strong>oficializada</strong>.
         Los <span class="badge bg-success">Proclamados</span> son los primeros N titulares
         y primeros N suplentes según las bancas asignadas.
         Asignar <strong>0 bancas</strong> quita todos los proclamados de esa lista.
     </div>
+    @else
+    <div class="alert alert-info small mb-4>
+        Solo se muestran listas en estado <strong>oficializada</strong>.
+        Los <span class="badge bg-success">Proclamados</span> son los primeros N titulares 
+        y primeros N suplentes según las bancas de cada lista.
+        Esta pantalla es de <strong>solo lectura</strong>
+    </div>
+    @endif
+
 
     {{-- FILTROS --}}
     <div class="row g-3 mb-4">
@@ -46,6 +56,11 @@
 </div>
 
 <script>
+
+/** Solo el admin puede asignar bancas; el resto de los roles ve los proclamados sin modificarlos.
+ *  (El servidor lo exige igual: la ruta de asignación es solo para admin.)
+*/
+const PUEDE_EDITAR = @json(auth()->user()?->hasRole('admin') ?? false);
 
 const ETIQUETAS_TIPO = {
     superior:  'Consejo Superior',
@@ -124,6 +139,16 @@ function renderResultado(listas, tipo) {
 
 // CARD DE LISTA
 
+// Lo que ven consulta y consejo superior en lugar de los controles de edición
+function controlSoloLectura(bancas, esDecanoRector) {
+    if (esDecanoRector) {
+        return bancas > 0
+            ? '<span class="badge bg-success">Lista ganadora</span>'
+            : '<span class="badge bg-secondary">No ganadora</span>';
+    }
+    return `<span class="badge bg-light text-dark border">Bancas: ${bancas}</span>`;
+}
+
 function cardLista(l, tipo) {
     const bancas         = l.bancas ?? 0;
     const esDecanoRector = ['decano', 'rector'].includes(tipo);
@@ -135,7 +160,7 @@ function cardLista(l, tipo) {
         .filter(p => p.tipo === 'suplente').sort((a, b) => a.orden - b.orden);
 
     // Control de bancas: checkbox para decano/rector, input numérico para los demás
-    const controlBancas = esDecanoRector
+    const controlEditable = esDecanoRector
         ? `<div class="form-check form-switch mb-0">
                <input class="form-check-input" type="checkbox" id="ganador-${l.id}"
                    ${bancas > 0 ? 'checked' : ''}
@@ -151,6 +176,10 @@ function cardLista(l, tipo) {
                </button>
                <span class="small" id="feedback-${l.id}"></span>
            </div>`;
+
+        const controlBancas = PUEDE_EDITAR
+            ? controlEditable
+            : controlSoloLectura(bancas, esDecanoRector);
 
     return `
         <div class="card mb-3" id="card-lista-${l.id}">
