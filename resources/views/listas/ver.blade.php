@@ -2,7 +2,7 @@
 
 @section('content')
 
-<div class="container-fluid" id="app-lista">
+<div class="container-fluid pb-4" id="app-lista">
 
     {{-- ENCABEZADO --}}
     <div class="d-flex justify-content-between align-items-center mb-4">
