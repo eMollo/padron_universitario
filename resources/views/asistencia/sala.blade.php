@@ -3,10 +3,7 @@
 @section('content')
 
 <style>
-    .persona-row { cursor: pointer; transition: background 0.15s; }
-    .persona-row:hover { background: rgba(0,0,0,.04); }
-    .persona-row.entrada         { background: #d1e7dd; }
-    .persona-row.entrada_virtual { background: #cff4fc; }
+    .persona-row { cursor: pointer; }
     .badge-proclamado { font-size: .65rem; vertical-align: middle; }
     .contador-quorum {
         font-size: 2.5rem;
@@ -39,14 +36,14 @@
             {{-- Botones --}}
             <a href="/asistencia/{{ $id }}/qr"
                target="_blank" class="btn btn-outline-secondary btn-sm">
-                QR
+                📷 QR
             </a>
             @if(auth()->user()?->hasAnyRole(['admin','consejo_superior']))
             <button class="btn btn-outline-warning btn-sm" onclick="abrirModalSalidaMasiva()">
-                Salida masiva
+                ⬛ Salida masiva
             </button>
             <button class="btn btn-outline-danger btn-sm" onclick="abrirModalCerrar()">
-                Cerrar reunión
+                🔒 Cerrar reunión
             </button>
             @endif
         </div>
@@ -345,9 +342,20 @@ function renderAsistencia(participantes, personasExtra) {
     aplicarFiltroBusqueda();
 }
 
+// Clases de la fila según el estado.
+//  - 'entrada' / 'entrada_virtual': las usa la lógica (cupo por lista, buscador).
+//  - 'table-success' / 'table-info': clases de Bootstrap que pintan TODA la fila con un color
+//    clarito (verde = presente, celeste = virtual). Un fondo puesto directo en el <tr> no se
+//    ve porque cada celda de la tabla tiene el suyo; estas clases sí lo reemplazan.
+function claseFilaPorEstado(estado) {
+    if (estado === 'entrada')         return 'entrada table-success';
+    if (estado === 'entrada_virtual') return 'entrada_virtual table-info';
+    return '';
+}
+
 function filaPersona(p, idLista) {
     const estado    = p.estado ?? 'ausente';
-    const claseRow  = ['entrada', 'entrada_virtual'].includes(estado) ? estado : '';
+    const claseRow  = claseFilaPorEstado(estado);
     const badgeEstado = badgeParaEstado(estado);
     const esProclamado = p.proclamado;
     const tipoLabel    = p.tipo_postulante === 'titular' ? 'T' : 'S';
@@ -587,7 +595,7 @@ function actualizarFilaPersona(idPersona, tipo) {
     const fila = document.getElementById(`row-persona-${idPersona}`);
     if (!fila) return;
 
-    fila.className = `persona-row ${['entrada','entrada_virtual'].includes(tipo) ? tipo : ''}`;
+    fila.className = `persona-row ${claseFilaPorEstado(tipo)}`;
     const badgeCell = fila.querySelector('td:last-child');
     if (badgeCell) badgeCell.innerHTML = badgeParaEstado(tipo);
 
