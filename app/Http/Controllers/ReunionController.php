@@ -21,9 +21,7 @@ class ReunionController extends Controller
     // Clave del bloqueo (advisory lock) que serializa los movimientos de una reunión
     private const LOCK_ASISTENCIA = 1001;
 
-    // =====================================================
     // TIPOS DE REUNIÓN (comisiones)
-    // =====================================================
 
     public function tiposReunion(): JsonResponse
     {
@@ -43,9 +41,7 @@ class ReunionController extends Controller
         return response()->json($tipo, 201);
     }
 
-    // =====================================================
     // REUNIONES
-    // =====================================================
 
     public function index(Request $request): JsonResponse
     {
@@ -65,7 +61,18 @@ class ReunionController extends Controller
             $query->whereDate('fecha', '>=', $request->fecha_desde);
         }
 
-        return response()->json($query->paginate(20));
+        if ($request->filled('anio')) {
+            $anio = max(1, min(9999, (int) $request->anio));
+
+            $query->whereBetween('fecha', [
+                sprintf('%04d-01-01', $anio),
+                sprintf('%04d-12-31', $anio),
+            ]);
+        }
+
+        $porPagina = max(1,min(200, (int) $request->input('per_page', 20)));
+
+        return response()->json($query->paginate($porPagina));
     }
 
     public function store(Request $request): JsonResponse
@@ -119,9 +126,8 @@ class ReunionController extends Controller
         return response()->json(['message' => 'Reunión cerrada', 'hora_fin' => $reunion->hora_fin]);
     }
 
-    // =====================================================
+    
     // PARTICIPANTES — proclamados habilitados para la reunión
-    // =====================================================
 
     public function participantes($id): JsonResponse
     {

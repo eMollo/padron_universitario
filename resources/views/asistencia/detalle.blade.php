@@ -143,9 +143,8 @@ function setText(id, valor) {
     if (el) el.textContent = valor ?? '—';
 }
 
-// ============================================================
+
 // CARGA
-// ============================================================
 
 async function cargarDetalle() {
     try {
@@ -185,9 +184,8 @@ async function cargarDetalle() {
     }
 }
 
-// ============================================================
+
 // ENCABEZADO
-// ============================================================
 
 function renderEncabezado(reunion) {
     const color    = COLORES_TIPO[reunion.tipo] ?? 'secondary';
@@ -199,9 +197,8 @@ function renderEncabezado(reunion) {
         `${formatearFecha(reunion.fecha)} · ${reunion.hora_inicio ?? ''} → ${reunion.hora_fin ?? 'en curso'}`;
 }
 
-// ============================================================
+
 // DATOS GENERALES
-// ============================================================
 
 function renderDatosGenerales(reunion) {
     const color    = COLORES_TIPO[reunion.tipo] ?? 'secondary';
@@ -221,9 +218,8 @@ function renderDatosGenerales(reunion) {
         : '<span class="badge bg-success">Abierta</span>';
 }
 
-// ============================================================
+
 // RESUMEN DE PRESENCIA
-// ============================================================
 
 function renderResumenPresencia(participantes, pico) {
     const cont = document.getElementById('resumen-presencia');
@@ -285,20 +281,20 @@ function renderResumenPresencia(participantes, pico) {
     `;
 }
 
-// ============================================================
-// TABLA DE ASISTENTES
-// ============================================================
 
+// TABLA DE ASISTENTES
+
+// Todas las tablas de asistentes (una por lista, más los invitados) comparten columnas y
+// anchos fijos: así quedan alineadas entre sí sin importar el largo de los nombres.
 const ENCABEZADO_ASISTENTES = `
     <colgroup>
-        <col style="width: 4%;">
-        <col style="width: 40%;">
-        <col style="width: 14%;">
-        <col style="width: 13%;">
-        <col style="width: 16%;">
-        <col style="width: 13%;">
+        <col style="width: 7%">
+        <col style="width: 33%">
+        <col style="width: 12%">
+        <col style="width: 18%">
+        <col style="width: 15%">
+        <col style="width: 15%">
     </colgroup>
-
     <thead class="table-light">
         <tr>
             <th class="ps-4">#</th>
@@ -310,6 +306,17 @@ const ENCABEZADO_ASISTENTES = `
         </tr>
     </thead>
 `;
+
+function tablaAsistentes(filasHtml) {
+    return `
+        <div class="table-responsive">
+            <table class="table table-sm mb-0" style="table-layout: fixed; min-width: 640px;">
+                ${ENCABEZADO_ASISTENTES}
+                <tbody>${filasHtml}</tbody>
+            </table>
+        </div>
+    `;
+}
 
 function formatearMinutos(min) {
     if (!min || min < 1) return 'menos de 1 min';
@@ -376,12 +383,7 @@ function renderAsistentes(participantes, personasExtra) {
                         Lista #${esc(lista.numero)} — ${esc(lista.nombre)}
                     </span>
                 </div>
-                <table class="table table-sm mb-0 tabla-asistentes" style="width: 100%; table-layout: fixed;">
-                    ${ENCABEZADO_ASISTENTES}
-                    <tbody>
-                        ${asistentes.map(p => filaAsistente(p, true)).join('')}
-                    </tbody>
-                </table>
+                ${tablaAsistentes(asistentes.map(p => filaAsistente(p, true)).join(''))}
             `;
         });
 
@@ -400,12 +402,7 @@ function renderAsistentes(participantes, personasExtra) {
 
         html += `
             <div class="px-3 pt-3 pb-1"><strong>Invitados / Extra</strong></div>
-            <table class="table table-sm mb-0 tabla-asistentes" style="width: 100%; table-layout: fixed;">
-                ${ENCABEZADO_ASISTENTES}
-                <tbody>
-                    ${extras.map(p => filaAsistente(p, false)).join('')}
-                </tbody>
-            </table>
+            ${tablaAsistentes(extras.map(p => filaAsistente(p, false)).join(''))}
         `;
     }
 
@@ -417,9 +414,8 @@ function renderAsistentes(participantes, personasExtra) {
     cont.innerHTML = html;
 }
 
-// ============================================================
+
 // VOTACIONES
-// ============================================================
 
 function renderVotaciones(votaciones, tipoReunion) {
     // Resumen en card superior
@@ -470,7 +466,8 @@ function renderVotaciones(votaciones, tipoReunion) {
             </div>
             ${v.votos?.length > 0 ? `
                 <div class="card-body p-0">
-                    <table class="table table-sm mb-0">
+                    <table class="table table-sm mb-0" style="table-layout: fixed;">
+                        <colgroup><col style="width: 75%"><col style="width: 25%"></colgroup>
                         <tbody>
                             ${v.votos.map(voto => `
                                 <tr>
@@ -498,9 +495,8 @@ function badgeVoto(voto) {
     }
 }
 
-// ============================================================
+
 // ORDEN DE PALABRA
-// ============================================================
 
 function renderOrdenPalabra(turnos) {
     const card = document.getElementById('card-orden-palabra');
@@ -527,7 +523,7 @@ function renderOrdenPalabra(turnos) {
                         <td>${esc(t.persona?.apellido ?? '—')}, ${esc(t.persona?.nombre ?? '—')}</td>
                         <td>
                             ${t.atendido
-                                ? '<span class="badge bg-light text-muted">Ya finalizó</span>'
+                                ? '<span class="badge bg-light text-muted">Finalizó</span>'
                                 : '<span class="badge bg-warning text-dark">Pendiente</span>'}
                         </td>
                     </tr>
@@ -537,9 +533,7 @@ function renderOrdenPalabra(turnos) {
     `;
 }
 
-// ============================================================
 // ARRANQUE
-// ============================================================
 
 cargarDetalle();
 

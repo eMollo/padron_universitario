@@ -30,16 +30,16 @@
 
                     <div class="d-flex flex-wrap gap-2 mt-3">
                         <a href="/padrones" class="btn btn-outline-primary btn-sm">
-                            📋 Padrones
+                            Padrones
                         </a>
                         <a href="/personas/buscar" class="btn btn-outline-primary btn-sm">
-                            🔍 Buscar persona
+                            Buscar persona
                         </a>
                         <a href="/listas" class="btn btn-outline-primary btn-sm">
-                            📝 Listas
+                            Listas
                         </a>
                         <a href="/proclamados" class="btn btn-outline-success btn-sm">
-                            🏆 Proclamados
+                            Proclamados
                         </a>
                     </div>
 
@@ -96,9 +96,9 @@ function esc(str) {
         .replace(/'/g, '&#x27;');
 }
 
-// ============================================================
+
 // ESTADÍSTICAS DE ELECCIONES
-// ============================================================
+
 
 async function cargarStatsElecciones() {
     const cont = document.getElementById('stats-elecciones');
@@ -156,32 +156,35 @@ async function cargarStatsElecciones() {
     }
 }
 
-// ============================================================
+
 // ESTADÍSTICAS DE ASISTENCIAS
-// ============================================================
+
 
 async function cargarStatsAsistencias() {
     const cont = document.getElementById('stats-asistencias');
     if (!cont) return;
 
     try {
-        const reuniones = await apiRequest('/api/reuniones');
-        const data      = reuniones.data ?? reuniones;
-
-        const abiertas  = data.filter(r => r.estado === 'abierta');
         const anioActual = new Date().getFullYear();
-        const delAnio   = data.filter(r => r.fecha?.startsWith(String(anioActual)));
+
+        const [rAbiertas, rAnio] = await Promise.all([
+            apiRequest('/api/reuniones?estado=abierta&per_page=50'),
+            apiRequest(`/api/reuniones?anio=${anioActual}&per_page=200`),
+        ]);
+
+        const abiertas = rAbiertas.data ?? rAbiertas;
+        const delAnio = rAnio.data ?? rAnio;
 
         const sesiones   = delAnio.filter(r => r.tipo === 'sesion').length;
         const comisiones = delAnio.filter(r => r.tipo === 'comision').length;
 
         const alertaAbierta = abiertas.length > 0
             ? `<div class="alert alert-success py-2 small mb-3">
-                   🟢 ${abiertas.length} reunión${abiertas.length !== 1 ? 'es' : ''} en curso:
+                   🟢 ${abiertas.length} ${abiertas.length === 1 ? 'reunión en curso' : 'reuniones en curso'}:
                    ${abiertas.map(r => `<a href="/asistencia/${r.id}" class="fw-semibold">${esc(r.nombre)}</a>`).join(', ')}
                </div>`
             : '';
-
+ 
         cont.innerHTML = `
             ${alertaAbierta}
             <div class="row g-3 text-center">
@@ -211,9 +214,9 @@ async function cargarStatsAsistencias() {
     }
 }
 
-// ============================================================
+
 // ARRANQUE
-// ============================================================
+
 
 cargarStatsElecciones();
 cargarStatsAsistencias();
