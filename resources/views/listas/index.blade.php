@@ -2,19 +2,22 @@
 
 @section('content')
 
-<div class="container-fluid pb-4">
+<div class="container-fluid">
 
     {{-- ENCABEZADO --}}
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h3 class="mb-0">Listas Electorales</h3>
         <div class="d-flex gap-2">
             @if(auth()->user()?->hasRole('admin'))
+                <button type="button" class="btn btn-outline-primary btn-sm" onclick="abrirExportar()">
+                    ⬇ Exportar a Excel
+                </button>
                 <a href="{{ route('listas.eliminadas') }}" class="btn btn-outline-danger btn-sm">
-                    Ver eliminadas
+                    🗑 Ver eliminadas
                 </a>
             @endif
             <a href="{{ route('listas.proclamados') }}" class="btn btn-outline-success btn-sm">
-                Proclamados
+                🏆 Proclamados
             </a>
             @if(auth()->user()?->hasRole('admin'))
                 <a href="{{ route('listas.crear') }}" class="btn btn-primary">
@@ -64,8 +67,9 @@
         </li>
     </ul>
 
-     {{-- MODO: POR TIPO --}}
-  
+    {{-- =============================== --}}
+    {{-- MODO: POR TIPO --}}
+    {{-- =============================== --}}
     <div id="vista-tipo">
 
         {{-- Botones de tipo --}}
@@ -90,9 +94,9 @@
 
     </div>
 
-
+    {{-- =============================== --}}
     {{-- MODO: POR UNIDAD ELECTORAL --}}
-
+    {{-- =============================== --}}
     <div id="vista-facultad" style="display:none;">
 
         {{-- Botones de facultad --}}
@@ -121,10 +125,103 @@
 </div>
 
 
+@if(auth()->user()?->hasRole('admin'))
+{{-- ================================ --}}
+{{-- MODAL: EXPORTAR LISTAS A EXCEL --}}
+{{-- ================================ --}}
+<div class="modal fade" id="modalExportar" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <h5 class="modal-title">Exportar listas a Excel</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body">
+
+                <div id="exp-error" class="alert alert-danger py-2 small" style="display:none;"></div>
+
+                <p class="text-muted small">
+                    El archivo trae una hoja de <strong>datos</strong> (una fila por candidato) y una hoja por
+                    <strong>boleta</strong> con las listas una al lado de la otra, más una hoja de <strong>info</strong>
+                    con los avisos.
+                </p>
+
+                <div class="mb-3">
+                    <label class="form-label" for="exp-anio">Año</label>
+                    <input type="number" class="form-control" id="exp-anio" style="max-width:9rem;">
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label d-block">Tipos de lista</label>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="checkbox" id="exp-tipo-rector" checked>
+                        <label class="form-check-label" for="exp-tipo-rector">Rector</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="checkbox" id="exp-tipo-superior" checked>
+                        <label class="form-check-label" for="exp-tipo-superior">Consejo Superior</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="checkbox" id="exp-tipo-decano" checked>
+                        <label class="form-check-label" for="exp-tipo-decano">Decano</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="checkbox" id="exp-tipo-directivo" checked>
+                        <label class="form-check-label" for="exp-tipo-directivo">Consejo Directivo</label>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="exp-claustro">Claustro</label>
+                        <select class="form-select" id="exp-claustro">
+                            <option value="">Todos</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="exp-facultad">Unidad electoral</label>
+                        <select class="form-select" id="exp-facultad">
+                            <option value="">Todas</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" id="exp-no-oficializadas">
+                    <label class="form-check-label" for="exp-no-oficializadas">
+                        Incluir también las listas que todavía no están oficializadas
+                    </label>
+                    <div class="form-text">
+                        Por defecto solo se exportan las oficializadas (las que van en la boleta).
+                    </div>
+                </div>
+
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="exp-dni">
+                    <label class="form-check-label" for="exp-dni">Incluir el DNI en la hoja de datos</label>
+                </div>
+
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="btn-descargar-excel" onclick="descargarExcel()">
+                    ⬇ Descargar Excel
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+@endif
+
 <script>
 
-
+// ============================================================
 // ESTADO
+// ============================================================
 
 let todasLasListas = [];
 let catalogoFacultades = [];
@@ -147,8 +244,9 @@ const COLORES_TIPO = {
 };
 
 
-
+// ============================================================
 // CARGA INICIAL
+// ============================================================
 
 async function cargarTodo() {
     const anio = document.getElementById('filtroAnio').value;
@@ -177,8 +275,9 @@ async function cargarTodo() {
 }
 
 
+// ============================================================
 // CAMBIAR MODO (PESTAÑAS)
-
+// ============================================================
 
 function cambiarModo(modo) {
     modoActual = modo;
@@ -196,8 +295,9 @@ function cambiarModo(modo) {
 }
 
 
+// ============================================================
 // MODO POR TIPO
-
+// ============================================================
 
 function seleccionarTipo(tipo) {
     tipoSeleccionado = tipo;
@@ -268,8 +368,9 @@ function renderVistaTipo() {
 }
 
 
+// ============================================================
 // MODO POR UNIDAD ELECTORAL
-
+// ============================================================
 
 function llenarBotonesFacultad() {
     const cont = document.getElementById('botonesFacultad');
@@ -366,8 +467,9 @@ function renderVistaFacultad() {
 }
 
 
+// ============================================================
 // AGRUPADORES
-
+// ============================================================
 
 function renderAgrupadoPorClaustro(listas) {
     const grupos = agruparPor(listas, l => l.claustro?.nombre ?? 'Sin claustro');
@@ -413,8 +515,9 @@ function renderAgrupadoPorClaustroYFacultad(listas) {
 }
 
 
+// ============================================================
 // CARD DE LISTA
-
+// ============================================================
 
 function cardLista(l) {
     const color  = COLORES_TIPO[l.tipo] ?? 'secondary';
@@ -450,8 +553,9 @@ function cardLista(l) {
 }
 
 
+// ============================================================
 // UTILIDADES
-
+// ============================================================
 
 /**
  * Escapa caracteres HTML para evitar XSS al interpolar datos
@@ -477,8 +581,130 @@ function agruparPor(arr, keyFn) {
 }
 
 
-// ARRANQUE
+// ============================================================
+// EXPORTAR A EXCEL
+// ============================================================
 
+let modalExportar = null;
+
+function mostrarErrorExportar(texto) {
+    const caja = document.getElementById('exp-error');
+    caja.textContent   = texto;
+    caja.style.display = 'block';
+}
+
+function llenarSelect(select, items) {
+    items.forEach(item => {
+        const opcion = document.createElement('option');
+        opcion.value       = item.id;
+        opcion.textContent = item.nombre;
+        select.appendChild(opcion);
+    });
+}
+
+async function abrirExportar() {
+    document.getElementById('exp-anio').value = document.getElementById('filtroAnio').value;
+    document.getElementById('exp-error').style.display = 'none';
+
+    // Unidades electorales: ya están cargadas en la pantalla
+    const selFacultad = document.getElementById('exp-facultad');
+    if (selFacultad.options.length <= 1) llenarSelect(selFacultad, catalogoFacultades);
+
+    // Claustros: se piden una sola vez
+    const selClaustro = document.getElementById('exp-claustro');
+    if (selClaustro.options.length <= 1) {
+        try {
+            llenarSelect(selClaustro, await apiFetch('/api/claustros'));
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    modalExportar = modalExportar ?? new bootstrap.Modal(document.getElementById('modalExportar'));
+    modalExportar.show();
+}
+
+async function descargarExcel() {
+    const boton = document.getElementById('btn-descargar-excel');
+    const anio  = document.getElementById('exp-anio').value.trim();
+    const tipos = ['rector', 'superior', 'decano', 'directivo']
+        .filter(t => document.getElementById(`exp-tipo-${t}`).checked);
+
+    document.getElementById('exp-error').style.display = 'none';
+
+    if (!anio) {
+        mostrarErrorExportar('Indicá el año.');
+        return;
+    }
+
+    if (tipos.length === 0) {
+        mostrarErrorExportar('Elegí al menos un tipo de lista.');
+        return;
+    }
+
+    const params = new URLSearchParams();
+    params.append('anio', anio);
+    tipos.forEach(t => params.append('tipos[]', t));
+
+    const claustro = document.getElementById('exp-claustro').value;
+    const facultad = document.getElementById('exp-facultad').value;
+    if (claustro) params.append('id_claustro', claustro);
+    if (facultad) params.append('id_facultad', facultad);
+    if (document.getElementById('exp-no-oficializadas').checked) params.append('incluir_no_oficializadas', '1');
+    if (document.getElementById('exp-dni').checked)              params.append('incluir_dni', '1');
+
+    boton.disabled    = true;
+    boton.textContent = 'Generando...';
+
+    try {
+        const res = await fetch(`/api/listas-exportar?${params}`, {
+            credentials: 'include',
+            headers: { 'Accept': 'application/json' },
+        });
+
+        if (!res.ok) {
+            // El servidor explica el motivo en JSON (por ejemplo, "no hay listas con esos filtros")
+            let mensaje = 'No se pudo generar el archivo.';
+
+            try {
+                const datos = await res.json();
+                mensaje = datos.error
+                    ?? (datos.errors ? Object.values(datos.errors).flat().join(' ') : (datos.message ?? mensaje));
+            } catch (e) { /* la respuesta no era JSON */ }
+
+            if (res.status === 403) mensaje = 'No tenés permiso para exportar.';
+
+            mostrarErrorExportar(mensaje);
+            return;
+        }
+
+        const blob   = await res.blob();
+        const nombre = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i
+            .exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `listas_${anio}.xlsx`;
+
+        const url = URL.createObjectURL(blob);
+        const a   = document.createElement('a');
+        a.href     = url;
+        a.download = nombre;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+
+        modalExportar.hide();
+
+    } catch (e) {
+        console.error(e);
+        mostrarErrorExportar('No se pudo generar el archivo. Probá de nuevo.');
+    } finally {
+        boton.disabled    = false;
+        boton.textContent = '⬇ Descargar Excel';
+    }
+}
+
+// ============================================================
+// ARRANQUE
+// ============================================================
 
 cargarTodo().then(() => seleccionarTipo('superior'));
 

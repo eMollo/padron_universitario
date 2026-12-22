@@ -24,6 +24,7 @@ use App\Http\Controllers\ReunionViewController;
 use App\Http\Controllers\UsuarioController;
 use App\Http\Controllers\CuentaController;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Controllers\ListaExportController;
 
 /*
 |--------------------------------------------------------------------------
@@ -201,6 +202,9 @@ Route::middleware(['auth', EnsureUserIsActive::class])->prefix('api')->group(fun
         Route::put('usuarios/{id}', [UsuarioController::class, 'update']);
         Route::patch('usuarios/{id}/estado', [UsuarioController::class, 'cambiarEstado']);
         Route::post('usuarios/{id}/password', [UsuarioController::class, 'resetPassword']);
+
+        // Exportar
+        Route::get('listas-exportar', [ListaExportController::class, 'exportar']);
 
     });
 
